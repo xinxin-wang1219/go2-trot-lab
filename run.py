@@ -60,13 +60,19 @@ def run_episode(
     duration: float = 8.0,
     start_time: float = 0.5,
     stop_time: float = 5.5,
+     period: float | None = None,
     telemetry_path: Path | None = None,
 ) -> EpisodeMetrics:
     model, data = load_simulation()
     mujoco.mj_resetDataKeyframe(model, data, 0)
     data.ctrl[:] = 0.0
 
-    cfg = TrotConfig(feedback=feedback)
+    if period is not None and period <= 0:
+        raise ValueError("period must be positive")
+    cfg = TrotConfig(
+        feedback=feedback,
+        period=0.40 if period is None else float(period),
+    )
     controller = Go2TrotController(model, cfg)
     start_x = float(data.qpos[0])
     start_y = float(data.qpos[1])
@@ -218,9 +224,15 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--speed", type=float, default=0.3)
+    parser.add_argument("--period", type=float, default=0.40)
     parser.add_argument("--open-loop", action="store_true")
     parser.add_argument("--save", type=Path, default=None)
     args = parser.parse_args()
-    result = run_episode(args.speed, feedback=not args.open_loop, telemetry_path=args.save)
+    result = run_episode(
+        args.speed,
+        feedback=not args.open_loop,
+        period=args.period,
+        telemetry_path=args.save,
+    )
     for key, value in asdict(result).items():
         print(f"{key}: {value}")
